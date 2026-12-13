@@ -609,6 +609,34 @@ html.static .wcard{position:relative;left:auto;top:auto;flex:none;width:min(420p
   .v-title{display:none}
 }
 
+/* Fit the deck inside the space left by the toolbar and thumbnails. */
+.viewer.is-deck .v-main{grid-template-rows:minmax(0,1fr)}
+.viewer.is-deck .v-body{min-width:0;justify-content:center}
+.viewer.is-deck .v-cap:empty,.v-notice{display:none}
+@supports (height:1cqh){
+  .viewer.is-deck .v-body{container-type:size}
+  .viewer.is-deck .v-figure{width:min(100cqw,177.77cqh,1600px)}
+  .viewer.is-deck .v-figure picture{width:100%}
+  .viewer.is-deck .v-img{width:100%;max-width:100%;max-height:100cqh}
+}
+@media (max-height:500px){
+  .viewer.is-deck{gap:6px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  .viewer.is-deck .v-strip button{width:70px}
+}
+@media (max-width:860px), (max-height:540px){
+  .viewer.is-withheld .v-figure{display:none}
+  .viewer.is-withheld .v-notice{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;
+    overflow:auto;padding:16px 18px;border-radius:8px;background:black;text-align:center;line-height:1.45;
+    color:#eee;font-size:clamp(15px,3vw,19px);text-wrap:pretty}
+  .v-notice strong{margin-top:auto;font-size:1.55em;line-height:1.18;color:white}
+  .v-notice p{max-width:52ch;margin-top:12px}
+  .v-notice p:last-child{margin-bottom:auto}
+}
+@media (max-height:420px){
+  .viewer.is-withheld .v-notice{padding:8px 14px;font-size:15px;line-height:1.32}
+  .v-notice p{margin-top:6px}
+}
+
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
   .more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1092,6 +1120,11 @@ html.static .scene[data-scene="contact"]{position:relative;height:auto}
   <div class="v-main">
     <button type="button" class="v-arrow" id="vPrev" aria-label="Previous">←</button>
     <div class="v-body">
+      <div class="v-notice" id="vNotice">
+        <strong>Slide withheld</strong>
+        <p>Shourya Doshi hasn’t given permission to publish his slide.</p>
+        <p>He’s concerned that sharing these methods outside SSCBS could dilute the college’s expertise.</p>
+      </div>
       <figure class="v-figure"><picture id="vPic"><img class="v-img" id="vImg" src="data:," alt=""></picture><figcaption class="v-cap" id="vCap"></figcaption></figure>
       <div class="v-panel" id="vPanel"><span class="mono" id="vMeta"></span><h3 id="vH"></h3><p id="vText"></p></div>
     </div>
@@ -1190,6 +1223,7 @@ function renderViewer() {
   showSlideNote(false);
   if (!withheld && document.activeElement === infoButton) v.closeBtn.focus({ preventScroll: true });
   infoButton.hidden = !withheld;
+  v.el.classList.toggle('is-withheld', withheld);
   v.el.classList.toggle('is-deck', v.mode === 'deck');
   v.el.classList.toggle('is-image', v.mode === 'image');
   if (v.mode === 'cert') {
@@ -1202,7 +1236,7 @@ function renderViewer() {
     const d = v.deck, n = v.i + 1, b = slideBase(d.id, n);
     const set = ext => `${b}-640.${ext} 640w, ${b}-1200.${ext} 1200w, ${b}-1920.${ext} 1920w`;
     setPicture([['image/avif', set('avif')], ['image/webp', set('webp')]], `${b}-1920.jpg`, `${d.title}, slide ${n} of ${d.slides}`);
-    if (withheld) v.img.alt += '. Slide withheld. Shourya Doshi hasn’t given permission to publish his slide. He’s concerned that sharing these methods outside SSCBS could dilute the college’s expertise.';
+    if (withheld) v.img.alt += '. ' + $('#vNotice').textContent.trim().replace(/\s+/g, ' ');
     v.title.textContent = d.title; v.count.textContent = `${nn(n)} / ${nn(d.slides)}`;
     v.cap.textContent = (d.captions && d.captions[n]) || '';
     v.pdf.href = d.pdf.replace(/^\//, ''); v.pdf.textContent = `PDF · ${d.pdfSize}`;

@@ -563,7 +563,20 @@ html.static .wcard{position:relative;left:auto;top:auto;flex:none;width:min(420p
 .v-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
 .v-title{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-count{color:#a19d93;font-variant-numeric:tabular-nums}
-.v-actions{display:flex;gap:8px;justify-content:flex-end}
+.v-actions{display:flex;gap:8px;justify-content:flex-end;position:relative;align-items:center}
+.v-info{border-radius:50%;border:1px solid #d9b46c99;color:#e4c487;background:#1c1914;
+  display:grid;place-items:center;width:40px;height:40px;flex:none;font:italic bold 22px/1 Georgia,serif}
+.v-info:hover,.v-info[aria-expanded="true"]{background:#e4c487;color:#17120b}
+.v-note{position:absolute;right:0;top:calc(100% + 10px);z-index:4;width:min(360px,calc(100vw - var(--gut) - var(--gut-r)));
+  max-height:calc(100svh - 108px);overflow:auto;text-align:left;background:#1a1918;color:#f3f0e8;
+  border:1px solid #d9b46c61;border-radius:14px;box-shadow:0 12px 38px #0009;padding:18px 20px;font-size:15px;line-height:1.55}
+.v-note .mono{display:block;color:#e4c487;margin-bottom:7px;font-size:11px}
+@media(max-width:420px){
+  .viewer.is-deck .v-top{gap:6px}
+  .viewer.is-deck .v-actions{gap:6px}
+  .viewer.is-deck .v-actions .chip{padding:0 10px;font-size:12px}
+  .viewer.is-deck .v-count{font-size:11px;letter-spacing:0;white-space:nowrap}
+}
 .v-actions .chip{background:#f3f0e8;color:#09090b}
 .v-actions .chip.ghost{background:transparent;color:#f3f0e8;border:1px solid rgba(243,240,232,.28)}
 .v-main{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:16px;min-height:0}
@@ -1066,7 +1079,15 @@ html.static .scene[data-scene="contact"]{position:relative;height:auto}
   <div class="v-top">
     <span class="v-title" id="vTitle"></span>
     <span class="v-count mono" id="vCount"></span>
-    <div class="v-actions"><a class="chip ghost v-pdf" id="vPdf" href="#" download>PDF</a><button type="button" class="chip" id="vClose">Close</button></div>
+    <div class="v-actions">
+      <button type="button" class="v-info" id="vInfo" aria-label="My perspective on this slide" aria-controls="vNote" aria-expanded="false" hidden>i</button>
+      <div class="v-note" id="vNote" role="note" hidden>
+        <strong class="mono">My perspective</strong>
+        <p>I believe in sharing what we learn beyond SSCBS, and I regret that we disagree on this. Shourya created this slide, and I respect his right to decide who sees it.</p>
+      </div>
+      <a class="chip ghost v-pdf" id="vPdf" href="#" download>PDF</a>
+      <button type="button" class="chip" id="vClose">Close</button>
+    </div>
   </div>
   <div class="v-main">
     <button type="button" class="v-arrow" id="vPrev" aria-label="Previous">←</button>
@@ -1152,8 +1173,23 @@ function setPicture(srcsetMap, src, alt) {
   V.img.removeAttribute('srcset');
   V.img.src = src; V.img.alt = alt || '';
 }
+const infoButton = $('#vInfo'), slideNote = $('#vNote');
+function showSlideNote(open) {
+  slideNote.hidden = !open;
+  infoButton.setAttribute('aria-expanded', String(open));
+  if (open) infoButton.setAttribute('aria-describedby', 'vNote');
+  else infoButton.removeAttribute('aria-describedby');
+}
+infoButton.addEventListener('click', () => showSlideNote(slideNote.hidden));
+V.el.addEventListener('click', e => {
+  if (!slideNote.hidden && !infoButton.contains(e.target) && !slideNote.contains(e.target)) showSlideNote(false);
+});
 function renderViewer() {
   const v = V;
+  const withheld = v.mode === 'deck' && v.deck.id === 'iitd' && [2, 5].includes(v.i + 1);
+  showSlideNote(false);
+  if (!withheld && document.activeElement === infoButton) v.closeBtn.focus({ preventScroll: true });
+  infoButton.hidden = !withheld;
   v.el.classList.toggle('is-deck', v.mode === 'deck');
   v.el.classList.toggle('is-image', v.mode === 'image');
   if (v.mode === 'cert') {
@@ -1166,6 +1202,7 @@ function renderViewer() {
     const d = v.deck, n = v.i + 1, b = slideBase(d.id, n);
     const set = ext => `${b}-640.${ext} 640w, ${b}-1200.${ext} 1200w, ${b}-1920.${ext} 1920w`;
     setPicture([['image/avif', set('avif')], ['image/webp', set('webp')]], `${b}-1920.jpg`, `${d.title}, slide ${n} of ${d.slides}`);
+    if (withheld) v.img.alt += '. Slide withheld. Shourya Doshi hasn’t given permission to publish his slide. He’s concerned that sharing these methods outside SSCBS could dilute the college’s expertise.';
     v.title.textContent = d.title; v.count.textContent = `${nn(n)} / ${nn(d.slides)}`;
     v.cap.textContent = (d.captions && d.captions[n]) || '';
     v.pdf.href = d.pdf.replace(/^\//, ''); v.pdf.textContent = `PDF · ${d.pdfSize}`;
@@ -1197,6 +1234,7 @@ function openViewer(mode, opts, opener) {
 }
 function closeViewer() {
   if (!V.el.classList.contains('open')) return;
+  showSlideNote(false);
   V.el.classList.remove('open'); V.el.inert = true; lockScroll(false);
   if (V.mode === 'deck') history.replaceState(null, '', location.pathname + location.search);
   if (V.opener && V.opener.focus) V.opener.focus({ preventScroll: true });
@@ -1212,7 +1250,11 @@ V.nextBtn.addEventListener('click', () => step(1));
 V.el.addEventListener('click', e => { if (e.target === V.el || e.target.classList.contains('v-body') || e.target.classList.contains('v-main')) closeViewer(); });
 document.addEventListener('keydown', e => {
   if (!V.el.classList.contains('open')) return;
-  if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (slideNote.hidden) closeViewer();
+    else { showSlideNote(false); infoButton.focus({ preventScroll: true }); }
+  }
   else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
   else if (e.key === 'Tab') {
